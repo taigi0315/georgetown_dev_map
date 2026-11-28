@@ -7,8 +7,10 @@ const read = (file) => fs.readFileSync(path.join(__dirname, "..", file), "utf8")
 // Exercise the application and its event wiring with a DOM test double.
 // Browser rendering and the live Google services need a real browser.
 function start(width, date = "2026-11-28T08:00:00Z", hash = "", configured = false) {
+  const nodes = {};
   class Element {
-    constructor() {
+    constructor(id = "") {
+      this.id = id;
       this.listeners = {};
       this.attributes = {};
       this.children = [];
@@ -17,16 +19,58 @@ function start(width, date = "2026-11-28T08:00:00Z", hash = "", configured = fal
       this.classList = { add() {}, remove() {}, toggle() {} };
       this.clientWidth = width;
       this.clientHeight = width > 750 ? 603 : 375;
+      this.offsetHeight = 80;
       this.value = "";
       this.hidden = false;
       this.isConnected = true;
       this.innerHTML = "";
     }
+    get innerHTML() { return this.markup; }
+    set innerHTML(value) {
+      this.markup = value;
+      if (["category", "status", "area"].includes(this.id)) {
+        this.choices = Array.from(value.matchAll(/data-filter-value="([^"]*)"/g), ([, key]) => {
+          const button = new Element();
+          button.dataset.filterValue = key.replace(/&amp;/g, "&");
+          button.parentElement = this;
+          return button;
+        });
+      }
+      if (this.id === "results") {
+        for (const id of this.cardIds || []) delete nodes[id];
+        this.cardIds = [];
+        for (const [, id, expanded, hidden, details] of value.matchAll(
+          /id="card-([a-z0-9-]+)"[^>]*aria-expanded="([^"]+)"[\s\S]*?id="details-\1"( hidden)?>([\s\S]*?)<\/article>/g
+        )) {
+          const card = new Element("card-" + id);
+          card.dataset.project = id;
+          card.setAttribute("aria-expanded", expanded);
+          const content = new Element("details-" + id);
+          content.hidden = Boolean(hidden);
+          content.innerHTML = details;
+          nodes[card.id] = card;
+          nodes[content.id] = content;
+          this.cardIds.push(card.id, content.id);
+        }
+      }
+    }
     setAttribute(key, value) { this.attributes[key] = String(value); }
     getAttribute(key) { return this[key] ?? this.attributes[key] ?? null; }
     add(option) { this.children.push(option); }
     append(child) { this.children.push(child); }
-    querySelectorAll() { return []; }
+    querySelectorAll(selector) {
+      if (selector === "[data-filter-view]") return this.filterViews || [];
+      if (selector === "[data-filter-value]") return this.choices || [];
+      return [];
+    }
+    querySelector(selector) {
+      if (selector === ".share-confirm" && this.innerHTML.includes('class="share-confirm"')) return new Element();
+      return null;
+    }
+    closest(selector) {
+      const key = selector.slice(6, -1).replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+      return Object.hasOwn(this.dataset, key) ? this : null;
+    }
     remove() {}
     addEventListener(event, handler) { this.listeners[event] = handler; }
     emit(event, target = this, options = {}) {
@@ -37,17 +81,21 @@ function start(width, date = "2026-11-28T08:00:00Z", hash = "", configured = fal
     click() { this.emit("click"); }
     focus() { document.activeElement = this; }
     scrollIntoView() {}
-    close() { this.open = false; this.emit("close"); }
-    showModal() { this.open = true; }
     reset() {
-      for (const key of ["search", "category", "status", "area"]) nodes[key].value = "";
+      nodes.search.value = "";
       nodes.sort.value = "recent";
     }
   }
-  const nodes = Object.fromEntries([...read("index.html").matchAll(/\bid="([^"]+)"/g)].map((match) => [match[1], new Element()]));
-  nodes["copy-project"] = new Element();
-  nodes["show-project-map"] = new Element();
-  nodes["share-confirm"] = new Element();
+  const html = read("index.html");
+  for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) nodes[id] = new Element(id);
+  nodes["list-filters"].filterViews = Array.from(html.matchAll(/data-filter-view="([^"]+)"[^>]*>([^<]+)/g), ([, dimension, label]) => {
+    const button = new Element();
+    button.dataset.filterView = dimension;
+    button.textContent = label;
+    return button;
+  });
+  nodes.status.hidden = true;
+  nodes.area.hidden = true;
   nodes.map.parentElement = new Element();
   nodes.sort.value = "recent";
   const document = {
@@ -112,22 +160,39 @@ async function run() {
   const { nodes, clipboard, catalog } = start(920);
   const count = () => Number.parseInt(nodes["result-count"].textContent, 10);
   const query = () => new URL(nodes["google-embed"].src).searchParams.get("q");
-  const filter = (id, value) => {
-    nodes[id].value = value;
-    nodes[id].emit(id === "search" ? "input" : "change");
+  const zoom = () => Number(new URL(nodes["google-embed"].src).searchParams.get("z"));
+  const search = (value) => { nodes.search.value = value; nodes.search.emit("input"); };
+  const target = (dataset) => ({
+    dataset,
+    closest(selector) {
+      const key = selector.slice(6, -1).replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+      return Object.hasOwn(dataset, key) ? this : null;
+    }
+  });
+  const choose = (dimension, value) => {
+    const filters = nodes["list-filters"];
+    filters.emit("click", filters.filterViews.find((tab) => tab.dataset.filterView === dimension));
+    assert.equal(nodes[dimension].hidden, false);
+    const choice = nodes[dimension].choices.find((button) => button.dataset.filterValue === value);
+    filters.emit("click", choice);
+    assert.equal(choice.getAttribute("aria-pressed"), "true");
   };
-  const target = (dataset) => ({ closest: () => ({ dataset }) });
   assert.equal(count(), catalog.length);
   assert.equal(new URL(nodes["google-embed"].src).hostname, "maps.google.com");
   assert.equal(query(), "Georgetown, TX");
   assert.ok(nodes["google-canvas"].hidden);
-  filter("search", "williams");
-  filter("category", "food");
-  filter("status", "planned");
+  assert.equal(zoom(), 12);
+  nodes["zoom-in"].click();
+  assert.equal(zoom(), 13);
+  nodes["zoom-out"].click();
+  assert.equal(zoom(), 12);
+  search("williams");
+  choose("category", "food");
+  choose("status", "planned");
   assert.equal(count(), 2);
   assert.match(nodes.results.innerHTML, /Chick-fil-A/);
   assert.match(nodes.results.innerHTML, /Italian Ice/);
-  filter("area", "South & East");
+  choose("area", "South & East");
   assert.equal(count(), 0);
   assert.match(nodes.results.innerHTML, /No matching projects/);
   nodes.clear.click();
@@ -139,24 +204,39 @@ async function run() {
   assert.ok(nodes["map-legend"].hidden);
   nodes["show-list"].click();
   assert.ok(nodes.map.parentElement.hidden);
-  nodes.results.emit("click", target({ project: "austin-telco-williams" }));
-  assert.ok(nodes.details.open);
-  assert.match(nodes["detail-content"].innerHTML, /TABS2027005927/);
-  await nodes["copy-project"].emit("click");
+  const telcoCard = nodes["card-austin-telco-williams"];
+  const telcoDetails = nodes["details-austin-telco-williams"];
+  assert.equal(telcoDetails.hidden, true);
+  nodes.results.emit("click", telcoCard);
+  assert.equal(telcoCard.getAttribute("aria-expanded"), "true");
+  assert.equal(telcoDetails.hidden, false);
+  assert.match(telcoDetails.innerHTML, /TABS2027005927/);
+  await nodes.results.emit("click", target({ projectAction: "copy" }));
   assert.match(clipboard[0], /\/development-map\/#project=austin-telco-williams$/);
-  nodes["show-project-map"].click();
-  assert.equal(nodes.details.open, false);
+  nodes.results.emit("click", target({ projectAction: "map" }));
+  assert.equal(telcoDetails.hidden, false);
   assert.equal(nodes.map.parentElement.hidden, false);
   assert.equal(query(), "4519 Williams Drive, Georgetown, TX");
+  assert.equal(zoom(), 16);
+  nodes["zoom-in"].click();
+  assert.equal(query(), "4519 Williams Drive, Georgetown, TX");
+  assert.equal(zoom(), 17);
   assert.equal(new URL(nodes["open-google-map"].href).searchParams.get("api"), "1");
+  const otherCard = Object.values(nodes).find((node) => node.dataset.project && node !== telcoCard);
+  nodes.results.emit("click", otherCard);
+  assert.equal(telcoDetails.hidden, true);
+  assert.equal(otherCard.getAttribute("aria-expanded"), "true");
+  nodes.results.emit("keydown", otherCard, { key: "Escape" });
+  assert.equal(otherCard.getAttribute("aria-expanded"), "false");
   nodes.fit.click();
   assert.equal(query(), "4500 Williams Drive, Georgetown, TX");
+  assert.equal(zoom(), 14);
   nodes.clear.click();
-  filter("search", "4519");
+  search("4519");
   assert.equal(query(), "4519 Williams Drive, Georgetown, TX");
   const mobile = start(390, undefined, "#project=high-school-four");
-  assert.ok(mobile.nodes.details.open);
-  assert.match(mobile.nodes["detail-content"].innerHTML, /Fall 2028/);
+  assert.equal(mobile.nodes["details-high-school-four"].hidden, false);
+  assert.match(mobile.nodes["details-high-school-four"].innerHTML, /fourth high school is under construction/i);
   assert.equal(new URL(mobile.nodes["google-embed"].src).searchParams.get("q"), "30.6543,-97.7242");
   const aged = start(920, "2028-01-01T12:00:00Z");
   assert.equal(Number.parseInt(aged.nodes["result-count"].textContent, 10), catalog.filter((item) => item.status !== "complete").length);
@@ -166,6 +246,18 @@ async function run() {
   const map = powered.mapInstances[0];
   const pins = () => powered.markers.filter((marker) => marker.map === map);
   assert.equal(map.options.mapId, "test-map-id");
+  const initialZoom = map.getZoom();
+  powered.nodes["zoom-in"].click();
+  assert.equal(map.getZoom(), initialZoom + 1);
+  powered.nodes["zoom-out"].click();
+  assert.equal(map.getZoom(), initialZoom);
+  map.setZoom(18);
+  powered.nodes["zoom-in"].click();
+  assert.equal(map.getZoom(), 19);
+  assert.equal(powered.nodes["zoom-in"].disabled, true);
+  powered.nodes["zoom-out"].click();
+  assert.equal(powered.nodes["zoom-in"].disabled, false);
+  map.setZoom(initialZoom);
   assert.ok(powered.nodes["google-embed"].hidden);
   assert.equal(powered.nodes["map-legend"].hidden, false);
   assert.ok(pins().length > 5);
@@ -174,13 +266,15 @@ async function run() {
   assert.equal(pins().length, 2);
   const cluster = pins().find((marker) => marker.title === "2 projects here");
   cluster.emit("gmp-click");
-  assert.match(powered.nodes["detail-content"].innerHTML, /Projects here/);
-  powered.nodes["detail-content"].emit("click", target({ groupProject: "tony-c" }));
-  assert.match(powered.nodes["detail-content"].innerHTML, /Pizza &amp; Beer Garden/);
+  assert.equal(powered.nodes["cluster-panel"].hidden, false);
+  assert.match(powered.nodes["cluster-projects"].innerHTML, /Pizza &amp; Beer Garden/);
+  powered.nodes["cluster-projects"].emit("click", target({ groupProject: "tony-c" }));
+  assert.equal(powered.nodes["cluster-panel"].hidden, true);
+  assert.equal(powered.nodes["details-tony-c"].hidden, false);
   powered.context.gm_authFailure();
   assert.ok(powered.nodes["google-canvas"].hidden);
   assert.equal(powered.nodes["google-embed"].hidden, false);
   assert.equal(new URL(powered.nodes["google-embed"].src).searchParams.get("q"), "1411 S. I-35 frontage road, Georgetown, TX");
-  console.log("Passed filtering, proximity, Google Maps links, selection, mocked project pins, clustering and API failure fallback.");
+  console.log("Passed sidebar filters, inline details, link sharing, Google Maps zoom, mocked project pins, clustering and API failure fallback.");
 }
 run().catch((error) => { console.error(error); process.exitCode = 1; });

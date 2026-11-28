@@ -53,17 +53,26 @@
           <label class="search-box"><span data-icon="search"></span><span class="sr-only">Search projects</span><input id="search" type="search" placeholder="Search projects, streets or neighborhoods"></label>
           <button type="button" id="near" aria-pressed="false" class="near-button"><span data-icon="target"></span> Near Williams Dr</button>
           <button type="button" id="clear" class="clear-button">Reset filters</button>
-        </div>
-        <div class="select-row">
-          <label><span class="sr-only">Category</span><select id="category"><option value="">All categories</option></select></label>
-          <label><span class="sr-only">Status</span><select id="status"><option value="">All statuses</option></select></label>
-          <label><span class="sr-only">Area</span><select id="area"><option value="">All areas</option></select></label>
-          <label><span class="sr-only">Sort projects</span><select id="sort"><option value="recent">Latest updates</option><option value="near">Nearest first</option><option value="name">Name A–Z</option></select></label>
+          <label class="sort-control"><span class="sr-only">Sort projects</span><select id="sort"><option value="recent">Latest updates</option><option value="near">Nearest first</option><option value="name">Name A-Z</option></select></label>
         </div>
       </form>
       <div class="workspace" id="workspace">
         <section class="result-panel" aria-label="Matching projects">
+          <div class="list-filters" id="list-filters">
+            <div class="filter-dimensions" role="group" aria-label="Filter projects by">
+              <button type="button" data-filter-view="category" aria-controls="category" aria-pressed="true">Category</button>
+              <button type="button" data-filter-view="status" aria-controls="status" aria-pressed="false">Status</button>
+              <button type="button" data-filter-view="area" aria-controls="area" aria-pressed="false">Area</button>
+            </div>
+            <div class="filter-choices" id="category" role="group" aria-label="Category"></div>
+            <div class="filter-choices" id="status" role="group" aria-label="Status" hidden></div>
+            <div class="filter-choices" id="area" role="group" aria-label="Area" hidden></div>
+          </div>
           <div class="result-head"><p id="result-count" role="status" aria-live="polite"></p><span id="result-context"></span></div>
+          <div class="cluster-panel" id="cluster-panel" hidden>
+            <div><h3>Projects at this marker</h3><button type="button" id="close-cluster" aria-label="Dismiss marker projects"><span data-icon="close"></span></button></div>
+            <ul id="cluster-projects"></ul>
+          </div>
           <div id="results" class="results"></div>
         </section>
         <section class="map-panel" aria-label="Interactive map">
@@ -74,6 +83,10 @@
           <div class="map-surface" id="map">
             <iframe id="google-embed" title="Google Maps · Georgetown, Texas" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
             <div id="google-canvas" role="region" aria-label="Google Maps with project pins" hidden></div>
+            <div class="map-zoom" role="group" aria-label="Map zoom">
+              <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in"><span aria-hidden="true">+</span></button>
+              <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out"><span aria-hidden="true">−</span></button>
+            </div>
           </div>
           <div class="map-footer">
             <a id="open-google-map" href="https://www.google.com/maps/search/?api=1&amp;query=Georgetown%2C%20TX" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
@@ -97,9 +110,5 @@
     </section>
     <footer><span>Georgetown Development Map</span><a href="#explore">Back to the map</a></footer>
   </main>
-  <dialog id="details" aria-labelledby="detail-title">
-    <div class="dialog-top"><span id="detail-category"></span><button id="close-details" aria-label="Close project details" title="Close project details"><span data-icon="close"></span></button></div>
-    <div id="detail-content"></div>
-  </dialog>
 </body>
 </html>

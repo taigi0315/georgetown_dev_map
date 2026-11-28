@@ -16,7 +16,7 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1m-1 6h1m-1 6h1"/>',
     search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
     target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
-    layers: '<path d="m3 9 9-5 9 5-9 5zm0 4 9 5 9-5m-18 4 9 5 9-5"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
     close: '<path d="m6 6 12 12M6 18 18 6"/>'
   };
   const icon = (name) => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + glyphs[name] + '</svg>';
@@ -47,7 +47,12 @@
     miles: milesBetween(data.reference, project.point),
     searchText: normalize([project.name, project.where, project.area, project.summary, project.timing, categories[project.category].label, statuses[project.status].label].join(" "))
   }));
-  const state = { near: false, list: false, matches: [] };
+  const filterOptions = {
+    category: Object.fromEntries(Object.entries(categories).map(([key, value]) => [key, value.label])),
+    status: Object.fromEntries(Object.entries(statuses).map(([key, value]) => [key, value.short])),
+    area: Object.fromEntries(data.areas.map((area) => [area, area]))
+  };
+  const state = { near: false, list: false, matches: [], filters: {}, expanded: null, cluster: [] };
   const statusesHtml = (status) => {
     const meta = statuses[status];
     return '<span class="status-pill" style="--status:' + meta.color + '"><span class="status-dot"></span>' + meta.short + '</span>';
@@ -59,9 +64,11 @@
   $("review-date").textContent = formatDate(data.reviewed);
   $("review-date").dateTime = data.reviewed;
   $("source-directory").innerHTML = data.sources.map((source) => "<li>" + externalLink(source) + "</li>").join("");
-  Object.entries(categories).forEach(([key, value]) => $("category").add(new Option(value.label, key)));
-  Object.entries(statuses).forEach(([key, value]) => $("status").add(new Option(value.label, key)));
-  data.areas.forEach((area) => $("area").add(new Option(area, area)));
+  Object.entries(filterOptions).forEach(([dimension, options]) => {
+    $(dimension).innerHTML = [["", "All"], ...Object.entries(options)].map(([value, label]) =>
+      '<button type="button" data-filter-value="' + escapeHtml(value) + '">' + escapeHtml(label) + '</button>'
+    ).join("");
+  });
   $("legend-items").innerHTML = Object.values(categories).map((category) =>
     '<span class="legend-entry" style="--category:' + category.color + '">' + icon(category.icon) + category.label + '</span>'
   ).join("") + '<span class="legend-entry"><span class="status-dot" style="--status:#436a29"></span> Williams Dr H‑E‑B</span>';
@@ -71,18 +78,46 @@
     value.color + '"></span>' + value.short + '</span></button>'
   ).join("");
 
+  function projectDetails(project) {
+    return '<p class="detail-category">' + escapeHtml(categories[project.category].label) + '</p>' +
+      '<div class="detail-text"><h3>What’s changing</h3><p>' + escapeHtml(project.summary) +
+      '</p><h3>What it means nearby</h3><p>' + escapeHtml(project.impact) +
+      '</p><h3>Sources</h3><ul>' + project.sources.map((source) => "<li>" + externalLink(source) + "</li>").join("") +
+      '</ul></div><p class="detail-precision">' + escapeHtml(project.evidence) + ' · ' + escapeHtml(project.precision || "Approximate pin") +
+      '</p><div class="detail-actions"><button type="button" data-project-action="map">Show on map</button>' +
+      '<button type="button" data-project-action="copy">Copy project link</button><span class="share-confirm" role="status"></span></div>';
+  }
+
   function resultCard(project) {
-    return '<button type="button" class="project-card" data-project="' + project.id + '">' + categoryIcon(categories[project.category]) +
-      '<span><span class="project-name">' + escapeHtml(project.name) + '</span><span class="card-meta">' +
-      statusesHtml(project.status) + '<span>' + escapeHtml(project.timing) + '</span></span><span class="card-where">' +
-      escapeHtml(project.where) + ' · ' + (project.miles < 0.1 ? '<span>&lt;0.1</span>' : project.miles.toFixed(1)) + ' mi</span></span></button>';
+    const expanded = state.expanded === project;
+    return '<article class="project-entry"><button type="button" class="project-card" id="card-' + project.id +
+      '" data-project="' + project.id + '" aria-expanded="' + expanded + '" aria-controls="details-' + project.id + '">' +
+      categoryIcon(categories[project.category]) + '<span><span class="project-name">' + escapeHtml(project.name) +
+      '</span><span class="card-meta">' + statusesHtml(project.status) + '<span>' + escapeHtml(project.timing) +
+      '</span></span><span class="card-where">' + escapeHtml(project.where) + ' · ' +
+      (project.miles < 0.1 ? '&lt;0.1' : project.miles.toFixed(1)) + ' mi</span></span>' + icon("chevron") + '</button>' +
+      '<div class="project-details" id="details-' + project.id + '"' + (expanded ? "" : " hidden") + '>' +
+      (expanded ? projectDetails(project) : "") + '</div></article>';
+  }
+
+  function updateFilterControls() {
+    $("list-filters").querySelectorAll("[data-filter-view]").forEach((button) => {
+      const dimension = button.dataset.filterView;
+      const selected = state.filters[dimension];
+      button.dataset.filtered = Boolean(selected);
+      button.setAttribute("aria-label", button.textContent + (selected ? ", " + filterOptions[dimension][selected] + " selected" : ""));
+      $(dimension).querySelectorAll("[data-filter-value]").forEach((choice) =>
+        choice.setAttribute("aria-pressed", choice.dataset.filterValue === (selected || ""))
+      );
+    });
+    $("overview").querySelectorAll("[data-status]").forEach((button) =>
+      button.setAttribute("aria-pressed", button.dataset.status === state.filters.status)
+    );
   }
 
   function refresh({ reframe = true } = {}) {
     const terms = normalize($("search").value).split(" ").filter(Boolean);
-    const category = $("category").value;
-    const status = $("status").value;
-    const area = $("area").value;
+    const { category, status, area } = state.filters;
     const sort = $("sort").value;
     const ordering = {
       recent: (a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name),
@@ -93,93 +128,122 @@
       (!category || item.category === category) && (!status || item.status === status) && (!area || item.area === area) &&
       (!state.near || item.miles <= nearRadius) && terms.every((term) => item.searchText.includes(term))
     ).sort(ordering[sort]);
+    if (!state.matches.includes(state.expanded)) state.expanded = null;
+    closeCluster();
     const count = state.matches.length;
     $("result-count").textContent = count + (count === 1 ? " project" : " projects");
-    $("result-context").textContent = state.near ? "Within 3 mi of Williams Dr H‑E‑B" : "Distance from Williams Dr H‑E‑B";
+    $("result-context").textContent = state.near ? "Within 3 mi of Williams Dr H-E-B" : "Distance from Williams Dr H-E-B";
     $("near").setAttribute("aria-pressed", state.near);
-    $("overview").querySelectorAll("[data-status]").forEach((button) => button.setAttribute("aria-pressed", button.dataset.status === status));
+    updateFilterControls();
     $("results").innerHTML = count ? state.matches.map(resultCard).join("") :
       '<div class="empty"><p><strong>No matching projects</strong></p><p>Try a broader search or reset the filters.</p></div>';
     $("results").scrollTop = 0;
-    googleMap.setMatches(state.matches, state.near, reframe);
+    if (state.expanded) revealCard(state.expanded);
+    googleMap.setMatches(state.matches, state.near, reframe && !state.expanded);
   }
 
-  const details = $("details");
-  let previousFocus;
-  let currentGroup = [];
-  function openDialog() {
-    if (!details.open) {
-      previousFocus = document.activeElement;
-      details.showModal();
+  function updateCard(project, expanded) {
+    const card = $("card-" + project.id);
+    const details = $("details-" + project.id);
+    card.setAttribute("aria-expanded", expanded);
+    details.hidden = !expanded;
+    details.innerHTML = expanded ? projectDetails(project) : "";
+  }
+
+  function revealCard(project) {
+    const card = $("card-" + project.id);
+    const results = $("results");
+    const top = card.getBoundingClientRect().top - results.getBoundingClientRect().top;
+    const previewHeight = Math.min(card.offsetHeight + 100, results.clientHeight);
+    if (top < 0 || top + previewHeight > results.clientHeight) results.scrollTop += top;
+  }
+
+  function openProject(project) {
+    if (state.expanded !== project) {
+      if (state.expanded) updateCard(state.expanded, false);
+      state.expanded = project;
+      updateCard(project, true);
     }
-    $("close-details").focus();
+    closeCluster();
+    googleMap.select(project);
+    revealCard(project);
   }
 
-  function showProject(project, focusMap = false) {
-    currentGroup = [];
-    $("detail-category").innerHTML = categoryIcon(categories[project.category]) + categories[project.category].label;
-    const place = escapeHtml(project.where);
-    const rows = [
-      ["Status", statusesHtml(project.status)], ["Timing", escapeHtml(project.timing)],
-      ["Location", place], ["Distance from H‑E‑B", (project.miles < 0.1 ? "&lt;0.1" : project.miles.toFixed(1)) + " mi"]
-    ];
-    $("detail-content").innerHTML = '<h2 id="detail-title">' + escapeHtml(project.name) + '</h2><dl class="detail-meta">' +
-      rows.map(([label, value]) => "<div><dt>" + label + "</dt><dd>" + value + "</dd></div>").join("") +
-      '</dl><div class="detail-text"><h3>What’s changing</h3><p>' + escapeHtml(project.summary) +
-      '</p><h3>What it means nearby</h3><p>' + escapeHtml(project.impact) +
-      '</p><h3>Sources</h3><ul>' + project.sources.map((source) => "<li>" + externalLink(source) + "</li>").join("") +
-      '</ul></div><p class="detail-precision">' + escapeHtml(project.evidence) + ' · ' + escapeHtml(project.precision || "Approximate pin") +
-      '</p><div class="detail-actions"><button id="show-project-map" type="button">Show on map</button><button id="copy-project" type="button">Copy project link</button><span class="share-confirm" id="share-confirm" role="status"></span></div>';
-    if (focusMap || !state.list) googleMap.select(project);
-    $("show-project-map").addEventListener("click", () => {
-      setView(false);
-      googleMap.select(project);
-      previousFocus = $("fit");
-      details.close();
-      $("map").parentElement.scrollIntoView({ block: "nearest" });
-    });
-    $("copy-project").addEventListener("click", async () => {
-      const link = new URL(locationHref());
-      link.hash = "project=" + project.id;
-      try {
-        await navigator.clipboard.writeText(link.href);
-        $("share-confirm").textContent = "Link copied";
-      } catch {
-        const field = document.createElement("input");
-        field.value = link.href;
-        field.readOnly = true;
-        field.setAttribute("aria-label", "Project link");
-        $("share-confirm").replaceChildren(field);
-        field.select();
-      }
-    });
-    openDialog();
+  function closeProject() {
+    updateCard(state.expanded, false);
+    state.expanded = null;
   }
-  const locationHref = () => window.location.href;
+
+  function closeCluster() {
+    state.cluster = [];
+    $("cluster-panel").hidden = true;
+  }
 
   function showGroup(group) {
-    currentGroup = group;
-    $("detail-category").innerHTML = icon("layers") + "Map cluster";
-    $("detail-content").innerHTML = '<h2 id="detail-title">Projects here</h2><ul class="group-list">' +
-      group.map((item) => '<li><button type="button" data-group-project="' + item.id + '">' + escapeHtml(item.name) + "</button></li>").join("") + "</ul>";
-    openDialog();
+    state.cluster = group;
+    $("cluster-projects").innerHTML = group.map((item) =>
+      '<li><button type="button" data-group-project="' + item.id + '">' + escapeHtml(item.name) + '</button></li>'
+    ).join("");
+    $("cluster-panel").hidden = false;
+    $("close-cluster").focus({ preventScroll: true });
   }
 
-  $("detail-content").addEventListener("click", (event) => {
+  $("close-cluster").addEventListener("click", () => {
+    closeCluster();
+    $("fit").focus({ preventScroll: true });
+  });
+  $("cluster-projects").addEventListener("click", (event) => {
     const button = event.target.closest("[data-group-project]");
-    const project = currentGroup.find((item) => item.id === button?.dataset.groupProject);
-    if (project) showProject(project);
+    const project = state.cluster.find((item) => item.id === button?.dataset.groupProject);
+    if (!project) return;
+    openProject(project);
+    $("card-" + project.id).focus({ preventScroll: true });
   });
-  $("close-details").addEventListener("click", () => details.close());
-  details.addEventListener("click", (event) => { if (event.target === details) details.close(); });
-  details.addEventListener("close", () => {
-    if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
-    else if (!state.list) $("fit").focus({ preventScroll: true });
-  });
+
+  async function copyProjectLink(project, feedback) {
+    const link = new URL(window.location.href);
+    link.hash = "project=" + project.id;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      feedback.textContent = "Link copied";
+    } catch {
+      if (!feedback.isConnected) return;
+      const field = document.createElement("input");
+      field.value = link.href;
+      field.readOnly = true;
+      field.setAttribute("aria-label", "Project link");
+      feedback.replaceChildren(field);
+      field.select();
+    }
+  }
+
   $("results").addEventListener("click", (event) => {
-    const button = event.target.closest("[data-project]");
-    const project = state.matches.find((item) => item.id === button?.dataset.project);
-    if (project) showProject(project, true);
+    const toggle = event.target.closest("[data-project]");
+    if (toggle) {
+      const project = state.matches.find((item) => item.id === toggle.dataset.project);
+      if (project === state.expanded) closeProject();
+      else if (project) openProject(project);
+      return;
+    }
+    const action = event.target.closest("[data-project-action]");
+    const project = state.expanded;
+    if (!action || !project) return;
+    if (action.dataset.projectAction === "map") {
+      googleMap.select(project);
+      setView(false);
+      $("map").parentElement.scrollIntoView({ block: "nearest" });
+      $("fit").focus({ preventScroll: true });
+    } else {
+      const feedback = $("details-" + project.id).querySelector(".share-confirm");
+      return copyProjectLink(project, feedback);
+    }
+  });
+  $("results").addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !state.expanded) return;
+    const card = $("card-" + state.expanded.id);
+    event.preventDefault();
+    closeProject();
+    card.focus({ preventScroll: true });
   });
 
   function setView(list) {
@@ -193,14 +257,32 @@
   $("show-map").addEventListener("click", () => setView(false));
   $("show-list").addEventListener("click", () => setView(true));
   $("filters").addEventListener("submit", (event) => event.preventDefault());
-  ["category", "status", "area"].forEach((id) => $(id).addEventListener("change", () => refresh()));
+  $("list-filters").addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-filter-view]");
+    if (tab) {
+      $("list-filters").querySelectorAll("[data-filter-view]").forEach((button) => {
+        const selected = button === tab;
+        button.setAttribute("aria-pressed", selected);
+        $(button.dataset.filterView).hidden = !selected;
+      });
+      return;
+    }
+    const choice = event.target.closest("[data-filter-value]");
+    if (choice) toggleFilter(choice.parentElement.id, choice.dataset.filterValue);
+  });
+  function toggleFilter(dimension, value) {
+    state.filters[dimension] = state.filters[dimension] === value ? "" : value;
+    refresh();
+  }
   $("search").addEventListener("input", () => refresh());
   $("sort").addEventListener("change", () => refresh({ reframe: false }));
-  $("clear").addEventListener("click", () => {
+  function resetFilters() {
     $("filters").reset();
+    state.filters = {};
     state.near = false;
     refresh();
-  });
+  }
+  $("clear").addEventListener("click", resetFilters);
   $("near").addEventListener("click", () => {
     state.near = !state.near;
     $("sort").value = state.near ? "near" : "recent";
@@ -208,18 +290,20 @@
   });
   $("overview").addEventListener("click", (event) => {
     const button = event.target.closest("[data-status]");
-    if (!button) return;
-    $("status").value = $("status").value === button.dataset.status ? "" : button.dataset.status;
-    refresh();
+    if (button) toggleFilter("status", button.dataset.status);
   });
   const googleMap = georgetownGoogleMap.createMap({
     elements: {
       frame: $("google-embed"), canvas: $("google-canvas"), mode: $("map-mode"),
-      location: $("map-location"), openLink: $("open-google-map"), fit: $("fit"), legend: $("map-legend")
+      location: $("map-location"), openLink: $("open-google-map"), fit: $("fit"), legend: $("map-legend"),
+      zoomIn: $("zoom-in"), zoomOut: $("zoom-out")
     },
     catalog: data,
     markerIcon: icon,
-    onSelect: (project) => showProject(project),
+    onSelect: (project) => {
+      openProject(project);
+      $("card-" + project.id).focus({ preventScroll: true });
+    },
     onGroup: showGroup
   });
   refresh();
@@ -228,8 +312,9 @@
     if (!window.location.hash.startsWith("#project=")) return;
     const project = projects.find((item) => item.id === window.location.hash.slice(9));
     if (!project) return;
+    if (!state.matches.includes(project)) resetFilters();
     $("explore").scrollIntoView();
-    showProject(project, true);
+    openProject(project);
   }
   window.addEventListener("hashchange", followProjectLink);
   followProjectLink();

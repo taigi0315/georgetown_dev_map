@@ -2,6 +2,8 @@
   "use strict";
   const city = "Georgetown, TX";
   const reference = "4500 Williams Drive, " + city;
+  const minZoom = 0;
+  const maxZoom = 19;
   const geo = ([lat, lng]) => ({ lat, lng });
 
   // Prefer street addresses so Google can locate the property. Planning areas and
@@ -19,7 +21,7 @@
   }
 
   function createMap({ elements, catalog, markerIcon, onSelect, onGroup }) {
-    const { frame, canvas, mode, location, openLink, fit, legend } = elements;
+    const { frame, canvas, mode, location, openLink, fit, legend, zoomIn, zoomOut } = elements;
     let matches = [];
     let focused;
     let near = false;
@@ -30,22 +32,34 @@
     let referenceMarker;
     let markers = [];
     let renderKey = "";
+    let embedZoom;
+
+    const visibleProject = () => focused || (matches.length === 1 ? matches[0] : null);
+    const currentEmbedZoom = () => embedZoom ?? (visibleProject() ? 16 : near ? 14 : 12);
+
+    function updateZoomControls() {
+      const level = map?.getZoom() ?? currentEmbedZoom();
+      zoomIn.disabled = level >= maxZoom;
+      zoomOut.disabled = level <= minZoom;
+    }
 
     function updateEmbed(force = false) {
-      const project = focused || (matches.length === 1 ? matches[0] : null);
+      const project = visibleProject();
       const query = project ? projectQuery(project) : near ? reference : city;
       const label = project ? project.name : near ? "Williams Drive H‑E‑B" : "Georgetown, Texas";
       openLink.href = googleLink(query);
       location.textContent = map && !project ? "Matching project locations" : label;
+      updateZoomControls();
       if (map || !active) return;
       const embed = new URL("https://maps.google.com/maps");
-      embed.search = new URLSearchParams({ q: query, z: project ? "16" : near ? "14" : "12", output: "embed" });
+      embed.search = new URLSearchParams({ q: query, z: String(currentEmbedZoom()), output: "embed" });
       if (force || frame.getAttribute("src") !== embed.href) frame.src = embed.href;
       frame.title = "Google Maps · " + label;
     }
 
     function fitProjects(force = false) {
       focused = null;
+      embedZoom = undefined;
       updateEmbed(force);
       if (!map || !active) return;
       const points = matches.map((project) => project.point);
@@ -62,11 +76,25 @@
     }
 
     function select(project) {
+      if (focused !== project) embedZoom = undefined;
       focused = project;
       updateEmbed();
       if (map && active) {
         map.panTo(geo(project.point));
         if (map.getZoom() < 15) map.setZoom(15);
+      }
+    }
+
+    function changeZoom(change) {
+      const level = map?.getZoom() ?? currentEmbedZoom();
+      const next = Math.min(maxZoom, Math.max(minZoom, level + change));
+      if (next === level) return;
+      if (map) {
+        map.setZoom(next);
+        updateZoomControls();
+      } else {
+        embedZoom = next;
+        updateEmbed();
       }
     }
 
@@ -116,6 +144,7 @@
     }
 
     function showBasic(error = false) {
+      embedZoom = map?.getZoom() ?? embedZoom;
       map = null;
       markers.forEach((marker) => { marker.map = null; });
       markers = [];
@@ -159,7 +188,7 @@
         map = new Map(canvas, {
           mapId: config.mapId, center: geo(catalog.reference), zoom: 12,
           mapTypeControl: false, streetViewControl: false, fullscreenControl: true,
-          gestureHandling: "cooperative", clickableIcons: false, maxZoom: 19
+          gestureHandling: "cooperative", clickableIcons: false, zoomControl: false, minZoom, maxZoom
         });
         frame.hidden = true;
         legend.hidden = false;
@@ -170,8 +199,12 @@
           point: catalog.reference, content, title: "Williams Drive H‑E‑B distance reference", zIndex: 0
         });
         map.addListener("idle", drawMarkers);
+        map.addListener("zoom_changed", updateZoomControls);
+        const requestedZoom = embedZoom;
         if (focused) select(focused);
         else fitProjects();
+        if (requestedZoom !== undefined) map.setZoom(requestedZoom);
+        updateZoomControls();
         drawMarkers();
       } catch {
         showBasic(true);
@@ -182,8 +215,11 @@
 
     let started = false;
     fit.addEventListener("click", () => fitProjects(true));
+    zoomIn.addEventListener("click", () => changeZoom(1));
+    zoomOut.addEventListener("click", () => changeZoom(-1));
     return {
       setActive(value) {
+        if (active === value) return;
         active = value;
         if (active && !started) {
           started = true;

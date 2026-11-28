@@ -14,9 +14,9 @@ A static, interactive map of openings, construction, and proposals in and around
 ## Website design and implementation
 
 1. Provide a status overview and an interactive map paired with a result list. On small screens the map and list stack. List view is available without the map.
-2. Filter the shared catalog by category, status, area, keyword and proximity. Allow sorting by last update, distance and name. Status text appears in the results and detail view.
-3. Use Google Maps for the basemap, labels, zoom and panning. The included map view follows a selected project or shows the city or Williams Drive. With Google Maps Platform configured, matching projects appear as category-colored pins. Nearby and shared-location pins open a project list.
-4. Ship plain HTML, CSS and JavaScript with relative paths. Store project content in `data.js`. A project dialog links to source records, lets readers show its location on the map, and supports a shareable URL fragment.
+2. Filter the shared catalog with category, status and area buttons above the project list, plus keyword and proximity controls. Sort by last update, distance or name.
+3. Use Google Maps for the basemap, labels, zoom and panning. The map has its own zoom buttons and follows a selected project or shows the city or Williams Drive. With Google Maps Platform configured, matching projects appear as category-colored pins. Nearby and shared-location pins open a list in the sidebar.
+4. Ship plain HTML, CSS and JavaScript with relative paths. Store project content in `data.js`. A project card expands in the list and includes source records, a map shortcut and a shareable link.
 
 ## Quick start
 
@@ -44,7 +44,7 @@ The default version uses a Google Maps location embed and a direct Google Maps l
 1. Run `node tests/validate.cjs` for record IDs, categories, statuses, reviewed dates, coordinates, sources and static asset paths. Run `node tests/interaction.cjs` to exercise event handling and the rolling window without a browser.
 2. Confirm the map and list load together. Combine keyword, category and status filters. Test area and distance filters, sorting, reset, and the empty state.
 3. Select a project and verify the Google Maps location. Check the source links, deep link, and external Google Maps link. With the API configured, zoom, pan, reset to results, expand the legend, and open a cluster at a shared address.
-4. Check a narrow viewport, keyboard focus and modal Escape. Verify the location view when the API key is unavailable. Check that assets load when the project is hosted below a GitHub Pages repository path.
+4. Check a narrow viewport, keyboard focus and that Escape closes an expanded card. Test both zoom buttons with and without the API key. Check that assets load when the project is hosted below a GitHub Pages repository path.
 
 ## GitHub Pages
 
