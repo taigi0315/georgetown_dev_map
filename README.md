@@ -10,6 +10,8 @@ A static, interactive map of openings, construction, and proposals in and around
 - Mark a project open or complete after an opening or completion report. A state filing gives a construction target. Proposals, bids, approvals and work underway each require evidence of their stage.
 - Use approximate positions for sites and representative points for corridors and citywide services. Distance is straight-line from the public Williams Drive H‑E‑B. The quick filter uses a three-mile radius.
 - Keep confirmed completed projects in the live UI for a rolling year. Month-only dates remain eligible through the anniversary month. Keep relevant active and future entries visible.
+- Use provider schedules for after-school programs, music and arts lessons, and ninja classes. Use organizer calendars for events. Include dates and practical enrollment or attendance details where available.
+- Set `starts` and `ends` to the first and last local calendar days for events. The event remains visible through its last day in Georgetown. The Local events category shows the soonest dates first by default.
 
 ## Website design and implementation
 

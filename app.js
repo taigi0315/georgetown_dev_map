@@ -12,6 +12,10 @@
     building: '<path d="M3 21h18M5 21V8l7-5 7 5v13M9 11h1m4 0h1m-6 4h1m4 0h1m-4 6v-3h2v3"/>',
     bus: '<rect x="4" y="3" width="16" height="16" rx="3"/><path d="M4 11h16M7 19v2m10-2v2M8 15h1m6 0h1"/>',
     house: '<path d="m3 11 9-8 9 8M5 10v11h14V10m-9 11v-6h4v6"/>',
+    backpack: '<rect x="5" y="6" width="14" height="15" rx="3"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M8 13h8v5H8z"/>',
+    music: '<path d="M9 18V5l11-2v13M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2"/><ellipse cx="17" cy="16" rx="3" ry="2"/>',
+    movement: '<circle cx="15" cy="4" r="2"/><path d="m12 9 4 3 4-2M4 10l5-3 4 2-3 5 4 3v4m-4-7-3 4H3"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
     map: '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/>',
     list: '<path d="M9 6h11M9 12h11M9 18h11M4 6h1m-1 6h1m-1 6h1"/>',
     search: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/>',
@@ -26,7 +30,7 @@
   const formatDate = (day) => new Intl.DateTimeFormat("en-US", {
     month: "short", day: "numeric", year: "numeric", timeZone: "UTC"
   }).format(new Date(day + "T12:00:00Z"));
-  const normalize = (value) => value.toLowerCase().normalize("NFKD").replace(/[‘’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const normalize = (value) => value.toLowerCase().normalize("NFKD").replace(/\bafter[\s-]*school\b/g, "afterschool").replace(/[‘’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const radians = Math.PI / 180;
   const nearRadius = 3;
   const milesBetween = (first, second) => {
@@ -38,14 +42,16 @@
   const cutoff = new Date(Math.max(Date.now(), Date.parse(data.reviewed)));
   cutoff.setUTCFullYear(cutoff.getUTCFullYear() - 1);
   const cutoffDay = cutoff.toISOString().slice(0, 10);
+  const localDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Chicago", dateStyle: "short" }).format(new Date(Date.now()));
   const projects = data.projects.filter((project) => {
+    if (project.ends && project.ends < localDay) return false;
     // Month-only completion dates remain eligible through the last possible day of that month.
     const lastPossibleDay = project.completed?.length === 7 ? project.completed + "-31" : project.completed;
     return project.status !== "complete" || lastPossibleDay >= cutoffDay;
   }).map((project) => ({
     ...project,
     miles: milesBetween(data.reference, project.point),
-    searchText: normalize([project.name, project.where, project.area, project.summary, project.timing, categories[project.category].label, statuses[project.status].label].join(" "))
+    searchText: normalize([project.name, project.where, project.area, project.summary, project.impact, project.timing, categories[project.category].label, statuses[project.status].label].join(" "))
   }));
   const filterOptions = {
     category: Object.fromEntries(Object.entries(categories).map(([key, value]) => [key, value.label])),
@@ -79,9 +85,10 @@
   ).join("");
 
   function projectDetails(project) {
+    const activity = project.status === "recurring" || project.status === "scheduled";
     return '<p class="detail-category">' + escapeHtml(categories[project.category].label) + '</p>' +
-      '<div class="detail-text"><h3>What’s changing</h3><p>' + escapeHtml(project.summary) +
-      '</p><h3>What it means nearby</h3><p>' + escapeHtml(project.impact) +
+      '<div class="detail-text"><h3>' + (activity ? "What to expect" : "What’s changing") + '</h3><p>' + escapeHtml(project.summary) +
+      '</p><h3>' + (activity ? "Good to know" : "What it means nearby") + '</h3><p>' + escapeHtml(project.impact) +
       '</p><h3>Sources</h3><ul>' + project.sources.map((source) => "<li>" + externalLink(source) + "</li>").join("") +
       '</ul></div><p class="detail-precision">' + escapeHtml(project.evidence) + ' · ' + escapeHtml(project.precision || "Approximate pin") +
       '</p><div class="detail-actions"><button type="button" data-project-action="map">Show on map</button>' +
@@ -119,11 +126,15 @@
     const terms = normalize($("search").value).split(" ").filter(Boolean);
     const { category, status, area } = state.filters;
     const sort = $("sort").value;
+    const upcomingOnly = category === "events" || status === "scheduled";
     const ordering = {
-      recent: (a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name),
+      recent: upcomingOnly
+        ? (a, b) => a.starts.localeCompare(b.starts) || a.name.localeCompare(b.name)
+        : (a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name),
       near: (a, b) => a.miles - b.miles || a.name.localeCompare(b.name),
       name: (a, b) => a.name.localeCompare(b.name)
     };
+    $("sort").options[0].textContent = upcomingOnly ? "Soonest first" : "Latest updates";
     state.matches = projects.filter((item) =>
       (!category || item.category === category) && (!status || item.status === status) && (!area || item.area === area) &&
       (!state.near || item.miles <= nearRadius) && terms.every((term) => item.searchText.includes(term))
@@ -131,12 +142,12 @@
     if (!state.matches.includes(state.expanded)) state.expanded = null;
     closeCluster();
     const count = state.matches.length;
-    $("result-count").textContent = count + (count === 1 ? " project" : " projects");
+    $("result-count").textContent = count + (count === 1 ? " listing" : " listings");
     $("result-context").textContent = state.near ? "Within 3 mi of Williams Dr H-E-B" : "Distance from Williams Dr H-E-B";
     $("near").setAttribute("aria-pressed", state.near);
     updateFilterControls();
     $("results").innerHTML = count ? state.matches.map(resultCard).join("") :
-      '<div class="empty"><p><strong>No matching projects</strong></p><p>Try a broader search or reset the filters.</p></div>';
+      '<div class="empty"><p><strong>No matching listings</strong></p><p>Try a broader search or reset the filters.</p></div>';
     $("results").scrollTop = 0;
     if (state.expanded) revealCard(state.expanded);
     googleMap.setMatches(state.matches, state.near, reframe && !state.expanded);

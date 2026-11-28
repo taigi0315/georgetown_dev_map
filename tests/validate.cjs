@@ -42,6 +42,16 @@ georgetown.projects.forEach((item) => {
     checkDay(item.completed.length === 7 ? item.completed + "-01" : item.completed);
     assert.ok(item.completed <= georgetown.reviewed, item.id);
   } else assert.equal(item.completed, undefined, item.id);
+  if (item.category === "events") {
+    assert.equal(item.status, "scheduled");
+    checkDay(item.starts);
+    checkDay(item.ends);
+    assert.ok(item.starts <= item.ends, item.id);
+  } else {
+    assert.notEqual(item.status, "scheduled");
+    assert.equal(item.starts, undefined, item.id);
+    assert.equal(item.ends, undefined, item.id);
+  }
 });
 Object.keys(georgetown.categories).forEach((category) => assert.ok(georgetown.projects.some((item) => item.category === category), category));
 Object.keys(georgetown.statuses).forEach((status) => assert.ok(georgetown.projects.some((item) => item.status === status), status));

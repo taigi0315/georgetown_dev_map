@@ -12,6 +12,15 @@
   const project = (id, name, category, status, area, where, point, date, timing, summary, impact, evidence, sources, extra = {}) =>
     ({ id, name, category, status, area, where, point, date, timing, summary, impact, evidence, sources, ...extra });
 
+  const activityReviewed = "2026-11-28";
+  const program = (id, name, category, area, where, point, timing, summary, impact, sources) =>
+    project(id, name, category, "recurring", area, where, point, activityReviewed, timing, summary, impact, "Provider program page", sources);
+  const event = (id, name, where, point, starts, ends, timing, summary, impact, sources) =>
+    project(id, name, "events", "scheduled", "Downtown & Central", where, point, activityReviewed, timing, summary, impact, "Organizer schedule", sources, { starts, ends });
+  const palaceEducation = ["Georgetown Palace Theatre education", "https://www.georgetownpalace.org/programs"];
+  const boysGirlsClub = ["Boys & Girls Clubs after-school program", "https://www.bgctx.org/2026AfterSchoolProgram"];
+  const christmasStroll = ["Downtown Georgetown Association visitor guide", "https://www.dgagtx.org/Christmas-Stroll-Guests"];
+
   globalThis.georgetown = {
     reviewed: "2026-11-28",
     reference: [30.68282, -97.71857],
@@ -25,13 +34,19 @@
       parks: { label: "Parks & recreation", icon: "park", color: "#287f5f" },
       facilities: { label: "Public facilities", icon: "building", color: "#137b8d" },
       transit: { label: "Transit", icon: "bus", color: "#916517" },
-      housing: { label: "Housing & mixed use", icon: "house", color: "#5a638b" }
+      housing: { label: "Housing & mixed use", icon: "house", color: "#5a638b" },
+      afterschool: { label: "After-school programs", icon: "backpack", color: "#85482b" },
+      music: { label: "Music & performing arts", icon: "music", color: "#794ab0" },
+      ninja: { label: "Ninja & gymnastics", icon: "movement", color: "#207066" },
+      events: { label: "Local events", icon: "calendar", color: "#a23c63" }
     },
     statuses: {
       complete: { label: "Open or complete", short: "Open / complete", color: "#247152", description: "Confirmed open or completed within the past year." },
       building: { label: "Under construction", short: "Construction", color: "#325bd7", description: "Work is documented as underway." },
       planned: { label: "Planned or filed", short: "Planned / filed", color: "#946217", description: "Announced, in design, bid, or on file. Dates may change." },
-      proposed: { label: "Under consideration", short: "Under review", color: "#6c5e85", description: "A proposal, study, or pending decision." }
+      proposed: { label: "Under consideration", short: "Under review", color: "#6c5e85", description: "A proposal, study, or pending decision." },
+      recurring: { label: "Recurring program", short: "Recurring program", color: "#267164", description: "An ongoing program. The provider confirms enrollment and availability." },
+      scheduled: { label: "Scheduled event", short: "Upcoming event", color: "#a23c63", description: "A dated event listed by its organizer." }
     },
     areas: ["Williams Drive", "Northwest & Sun City", "Downtown & Central", "Wolf Ranch & West", "North & I‑35", "South & East", "Regional"],
     sources: [
@@ -42,7 +57,10 @@
       ["TxDOT Project Tracker", "https://www.txdot.gov/projects/project-tracker.html"],
       ["Texas construction filings", "https://www.tdlr.texas.gov/TABS/Search/"],
       ["Hello Georgetown openings", "https://www.hellogeorgetown.com/coming-soon-georgetown-texas/"],
-      ["WilCo TX Insider", "https://www.wilcotxinsider.com/"]
+      ["WilCo TX Insider", "https://www.wilcotxinsider.com/"],
+      ["Downtown Georgetown event calendar", "https://dgagtx.org/events/"],
+      palaceEducation,
+      boysGirlsClub
     ],
     projects: [
       project("williams-median", "Williams Drive median and signals", "roads", "building", "Williams Drive", "Serenada Drive to Lakeway Drive", [30.6654,-97.6987], "2026-09-17", "Late 2027 target", "The city is adding a raised median, streetlights and upgraded intersections and signals in this phase of the Williams Drive project.", "The center turn lane is removed in the work area. Check the city’s updates for driveway access and changes to left turns.", "City project update", [williams, ["City release via Hello Georgetown", "https://www.hellogeorgetown.com/city-of-georgetown-news/williams-drive-construction-begins-sept-16-between-serenada-and-lakeway/"]], {featured:1, precision:"Corridor reference"}),
@@ -83,7 +101,16 @@
       project("fire-station-eight", "Georgetown Fire Station No. 8", "facilities", "planned", "South & East", "1901 Westinghouse Road", [30.5791,-97.6553], "2026-11-05", "Construction procurement", "The city issued a construction manager solicitation for a three-bay fire station on Westinghouse Road.", "The solicitation estimates about a year of construction from notice to proceed. The opening date is pending.", "City procurement record", [["City solicitation 202709 · project scope", "https://www.highergov.com/sl/contract-opportunity/tx-fire-station-no-8-76337032/"]]),
       project("se-inner-loop", "Southeast Inner Loop widening", "roads", "planned", "South & East", "State Highway 29 to FM 1460", [30.6241,-97.6406], "2026-10-06", "Utility relocation and bid prep", "Georgetown and Williamson County plan to widen this stretch to four divided lanes and add a shared-use path. Utility relocation has been reported ahead of roadway work.", "The project affects the cross-town route around the east and south side.", "County roadway notice and local update", [wilco("Williamson County · project scope","m/newsflash/Home/Detail/797"), ["October roadwork update", "https://hyperlocalloop.com/georgetown-roadwork-projects-move-forward-with-new-lanes-paths-and-bridge-upgrades/"]], {precision:"Corridor reference"}),
       project("i35-study", "I‑35 Georgetown to Round Rock study", "roads", "proposed", "Regional", "I‑35 between Georgetown and Round Rock", [30.593,-97.6863], "2026-08-13", "TxDOT study and public outreach", "TxDOT is studying about 13 miles of I‑35 between Georgetown and Round Rock. The August workshop presented proposed improvements and gathered public comments.", "The study covers through traffic and freeway access in the corridor. The workshop materials show the concepts and project limits.", "TxDOT public workshop", [["TxDOT · workshop materials and maps", "https://www.txdot.gov/projects/hearings-meetings/austin/2026/i35-georgetown-to-round-rock-081326.html"]], {precision:"Corridor reference"}),
-      project("triten-rabbit-hill", "Triten Rabbit Hill industrial proposal", "business", "proposed", "South & East", "580 Rabbit Hill Road", [30.5927,-97.6508], "2026-11-24", "Annexation first reading", "Georgetown City Council approved the first reading of an annexation tied to the proposed industrial development.", "Follow the council item for further readings and project-specific approvals.", "Nov. 24 council coverage", [["Council meeting · annexation", "https://georgetown.myopentexas.org/meetings/2026-11-24-meeting-name-city-council-nov-24-2026-80844964-ad2c-44e0-93c2-51460dc00d36"], ["Application location", "https://georgetown.myopentexas.org/development/triten-rabbit-hill"]])
+      project("triten-rabbit-hill", "Triten Rabbit Hill industrial proposal", "business", "proposed", "South & East", "580 Rabbit Hill Road", [30.5927,-97.6508], "2026-11-24", "Annexation first reading", "Georgetown City Council approved the first reading of an annexation tied to the proposed industrial development.", "Follow the council item for further readings and project-specific approvals.", "Nov. 24 council coverage", [["Council meeting · annexation", "https://georgetown.myopentexas.org/meetings/2026-11-24-meeting-name-city-council-nov-24-2026-80844964-ad2c-44e0-93c2-51460dc00d36"], ["Application location", "https://georgetown.myopentexas.org/development/triten-rabbit-hill"]]),
+      program("boys-girls-club-afterschool", "Boys & Girls Club of Georgetown", "afterschool", "Wolf Ranch & West", "1100 Thousand Oaks Blvd.", [30.61448,-97.69646], "School days until 6:30 p.m. · Ages 6–18", "The Georgetown club offers weekday after-school care for children and teens.", "The club lists a weekly fee and no school pickup at its Georgetown location. Check its registration page for enrollment.", [boysGirlsClub]),
+      program("evolution-afterschool", "Evolution Martial Arts after-school program", "afterschool", "Williams Drive", "4879 Williams Dr., Suite 201", [30.69548,-97.73395], "Monday–Friday school pickup", "Combines daily karate and time for homework with pickup from selected schools.", "The provider lists Ford, McCoy, Village, Williams, Wolf Ranch and Union Hill elementary schools. Confirm availability for your campus.", [["Evolution after-school schedule and pickup", "https://evomartialartscenter.com/program/after-school/"]]),
+      program("dolce-music-lessons", "Dolce Music Studio lessons", "music", "Wolf Ranch & West", "1221 Leander Rd.", [30.61954,-97.69409], "Weekly lessons year-round", "Private lessons include cello, guitar, piano, voice, drums and other instruments. The studio also offers group piano and music classes for young children.", "Ask the studio about beginner lessons and availability by instrument.", [["Dolce lesson options", "https://dolcesmusic.com/lessons/"], ["Dolce studio location and enrollment", "https://dolcesmusic.com/contact-us/"]]),
+      program("palace-performing-arts", "Georgetown Palace Theatre youth programs", "music", "Downtown & Central", "206 W. 2nd St.", [30.64157,-97.67827], "Classes, camps and seasonal productions", "Palace Education offers youth theatre classes, camps, adaptive theatre and opportunities for students to perform.", "Check the education calendar for musical theatre, age groups and registration.", [palaceEducation, ["Palace Education location", "https://www.georgetownpalace.org/contact"]]),
+      program("acrotex-ninja", "AcroTex Georgetown Ninja classes", "ninja", "Wolf Ranch & West", "3100 S. Interstate 35 Frontage Rd.", [30.61439,-97.68837], "Beginner classes for ages 6–18", "Kids practice vaulting, balance, strength and wall running with a coach.", "The Georgetown schedule lists Level 1 Ninja White. Check the class table for days and space.", [["AcroTex Georgetown Ninja class schedule", "https://www.acrotex.com/georgetown-gym/ninja-classes/"], ["AcroTex Georgetown location", "https://www.acrotex.com/georgetown-gym/"]]),
+      program("texas-excel-ninjazone", "Texas Excel Gymnastics NinjaZone", "ninja", "Wolf Ranch & West", "355 Cross Creek Rd., Suite 601", [30.64054,-97.79861], "Recurring classes · Check registration", "NinjaZone combines obstacle courses, parkour and gymnastics. Texas Excel also offers a Lil Ninja program.", "The gym is in Building 6 of Cross Creek Commercial Park. Use the provider’s directions for the last turn.", [["Texas Excel NinjaZone and directions", "https://texas-excel.com/ninjazone/"]]),
+      event("christmas-stroll-2026", "Georgetown Christmas Stroll", "710 S. Main St.", [30.63734,-97.67711], "2026-12-04", "2026-12-06", "Dec. 4–6, 2026 · Free", "Downtown holiday festival with a parade, live music, local vendors and family activities.", "The parade begins Saturday, Dec. 5 at 10 a.m. Check the organizer’s parking and street-closure information.", [christmasStroll, ["Parking and street closures", "https://www.dgagtx.org/Parking-%26-Street-Closures"]]),
+      event("palace-pajama-jam-2026", "Palace Holiday Pajama Jam Sing-a-Long", "206 W. 2nd St.", [30.64157,-97.67827], "2026-12-21", "2026-12-22", "Dec. 21–22, 2026 · 10 a.m. and noon", "An all-ages holiday sing-along at the Doug Smith Performance Center, with a chance to take a photo with Santa.", "See the theatre’s ticket page for performance times and availability.", [["Georgetown Palace Theatre", "https://www.georgetownpalace.org/"], ["Pajama Jam ticket schedule", "https://georgetownpalace.ludus.com/show_page.php?show_id=200559517"]]),
+      event("willie-afterdark-2027", "Willie Afterdark at Southwestern University", "1001 E. University Ave.", [30.63340,-97.66754], "2027-01-15", "2027-01-15", "Jan. 15, 2027 · 7–8:30 p.m.", "Will Taylor and Strings Attached perform western swing arrangements with violin, cello, guitar and other instruments at Alma Thomas Theater.", "The organizer recommends ages 13 and up and asks anyone under 16 to attend with an adult.", [["Organizer’s concert and ticket listing", "https://www.eventbrite.com/e/willie-afterdark-georgetown-alma-thomas-theater-tickets-2003071409507"]])
     ]
   };
 })();

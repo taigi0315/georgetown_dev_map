@@ -98,6 +98,7 @@ function start(width, date = "2026-11-28T08:00:00Z", hash = "", configured = fal
   nodes.area.hidden = true;
   nodes.map.parentElement = new Element();
   nodes.sort.value = "recent";
+  nodes.sort.options = [{ textContent: "Latest updates" }];
   const document = {
     getElementById: (id) => nodes[id], querySelectorAll: () => [], activeElement: null,
     createElement: () => new Element(), head: new Element()
@@ -194,7 +195,7 @@ async function run() {
   assert.match(nodes.results.innerHTML, /Italian Ice/);
   choose("area", "South & East");
   assert.equal(count(), 0);
-  assert.match(nodes.results.innerHTML, /No matching projects/);
+  assert.match(nodes.results.innerHTML, /No matching listings/);
   nodes.clear.click();
   nodes.near.click();
   assert.ok(count() > 0 && count() < catalog.length);
@@ -232,6 +233,31 @@ async function run() {
   assert.equal(query(), "4500 Williams Drive, Georgetown, TX");
   assert.equal(zoom(), 14);
   nodes.clear.click();
+  choose("category", "afterschool");
+  search("afterschool");
+  assert.equal(count(), 2);
+  search("after school Ford");
+  assert.equal(count(), 1);
+  assert.match(nodes.results.innerHTML, /Evolution Martial Arts/);
+  nodes.clear.click();
+  choose("category", "music");
+  search("cello");
+  assert.equal(count(), 1);
+  assert.match(nodes.results.innerHTML, /Dolce Music Studio/);
+  nodes.clear.click();
+  choose("category", "ninja");
+  assert.equal(count(), 2);
+  assert.match(nodes.results.innerHTML, /AcroTex.*Texas Excel/);
+  nodes.clear.click();
+  choose("category", "events");
+  assert.equal(count(), 3);
+  assert.equal(nodes.sort.options[0].textContent, "Soonest first");
+  assert.match(nodes.results.innerHTML, /Christmas Stroll.*Pajama Jam.*Willie Afterdark/);
+  nodes.clear.click();
+  choose("status", "scheduled");
+  assert.equal(count(), 3);
+  assert.equal(nodes.sort.options[0].textContent, "Soonest first");
+  nodes.clear.click();
   search("4519");
   assert.equal(query(), "4519 Williams Drive, Georgetown, TX");
   const mobile = start(390, undefined, "#project=high-school-four");
@@ -239,7 +265,12 @@ async function run() {
   assert.match(mobile.nodes["details-high-school-four"].innerHTML, /fourth high school is under construction/i);
   assert.equal(new URL(mobile.nodes["google-embed"].src).searchParams.get("q"), "30.6543,-97.7242");
   const aged = start(920, "2028-01-01T12:00:00Z");
-  assert.equal(Number.parseInt(aged.nodes["result-count"].textContent, 10), catalog.filter((item) => item.status !== "complete").length);
+  assert.equal(Number.parseInt(aged.nodes["result-count"].textContent, 10), catalog.filter((item) => item.status !== "complete" && !item.ends).length);
+  const eventLastNight = start(920, "2026-12-07T05:55:00Z");
+  assert.ok(eventLastNight.nodes["card-christmas-stroll-2026"]);
+  const afterEvent = start(920, "2026-12-07T06:05:00Z");
+  assert.equal(afterEvent.nodes["card-christmas-stroll-2026"], undefined);
+  assert.ok(afterEvent.nodes["card-palace-pajama-jam-2026"]);
 
   const powered = start(920, undefined, "", true);
   await new Promise(setImmediate);
