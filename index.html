@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14243c">
+  <meta name="description" content="See recent openings, active construction and upcoming projects in Georgetown, Texas. Explore the map by status, category or distance from Williams Drive.">
+  <title>Georgetown Development Map</title>
+  <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./data.js"></script>
+  <script defer src="./maps-config.js"></script>
+  <script defer src="./google-map.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#explore">Skip to projects</a>
+  <header class="site-header">
+    <div class="frame masthead">
+      <a class="brand" href="./" aria-label="Georgetown Development Map home">
+        <img alt="" src="./assets/mark.svg" width="35" height="35">
+        <span>Georgetown<span class="brand-state">TEXAS DEVELOPMENT MAP</span></span>
+      </a>
+      <nav aria-label="Site navigation">
+        <a class="nav-current" href="#explore">Explore map</a>
+        <a href="#sources">Sources &amp; coverage</a>
+      </nav>
+    </div>
+  </header>
+  <main class="frame">
+    <section class="intro" aria-labelledby="title">
+      <div class="intro-copy">
+        <p class="eyebrow"><span></span> GEORGETOWN, TEXAS</p>
+        <h1 id="title">What’s changing<br><em>in Georgetown.</em></h1>
+        <p class="intro-description">See what opened in the past year, what’s being built and what’s planned across town.</p>
+      </div>
+      <div class="intro-side">
+        <p class="as-of"><span></span> Sources reviewed <time id="review-date" datetime="2026-11-28">Nov. 28, 2026</time></p>
+        <div id="overview" class="overview" aria-label="Projects by status"></div>
+      </div>
+    </section>
+
+    <section id="explore" aria-labelledby="explore-title" class="explorer">
+      <div class="explore-head">
+        <div><h2 id="explore-title">Explore developments</h2><p>Find changes near you or browse the whole city.</p></div>
+        <div class="views" role="group" aria-label="Display">
+          <button id="show-map" aria-pressed="true"><span data-icon="map"></span> Map view</button>
+          <button id="show-list" aria-pressed="false"><span data-icon="list"></span> List view</button>
+        </div>
+      </div>
+      <form id="filters" class="filters" role="search" aria-label="Filter projects" autocomplete="off">
+        <div class="search-row">
+          <label class="search-box"><span data-icon="search"></span><span class="sr-only">Search projects</span><input id="search" type="search" placeholder="Search projects, streets or neighborhoods"></label>
+          <button type="button" id="near" aria-pressed="false" class="near-button"><span data-icon="target"></span> Near Williams Dr</button>
+          <button type="button" id="clear" class="clear-button">Reset filters</button>
+        </div>
+        <div class="select-row">
+          <label><span class="sr-only">Category</span><select id="category"><option value="">All categories</option></select></label>
+          <label><span class="sr-only">Status</span><select id="status"><option value="">All statuses</option></select></label>
+          <label><span class="sr-only">Area</span><select id="area"><option value="">All areas</option></select></label>
+          <label><span class="sr-only">Sort projects</span><select id="sort"><option value="recent">Latest updates</option><option value="near">Nearest first</option><option value="name">Name A–Z</option></select></label>
+        </div>
+      </form>
+      <div class="workspace" id="workspace">
+        <section class="result-panel" aria-label="Matching projects">
+          <div class="result-head"><p id="result-count" role="status" aria-live="polite"></p><span id="result-context"></span></div>
+          <div id="results" class="results"></div>
+        </section>
+        <section class="map-panel" aria-label="Interactive map">
+          <div class="map-head">
+            <div><strong id="map-location">Georgetown, Texas</strong><span id="map-mode"></span></div>
+            <button id="fit" type="button" class="clear-button">Reset map view</button>
+          </div>
+          <div class="map-surface" id="map">
+            <iframe id="google-embed" title="Google Maps · Georgetown, Texas" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+            <div id="google-canvas" role="region" aria-label="Google Maps with project pins" hidden></div>
+          </div>
+          <div class="map-footer">
+            <a id="open-google-map" href="https://www.google.com/maps/search/?api=1&amp;query=Georgetown%2C%20TX" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>
+            <details id="map-legend" class="legend" hidden>
+              <summary>Map legend</summary>
+              <div id="legend-items"></div>
+            </details>
+          </div>
+        </section>
+      </div>
+      <noscript><p class="noscript">Enable JavaScript to view and filter the projects.</p></noscript>
+    </section>
+    <section class="coverage" id="sources" aria-labelledby="coverage-title">
+      <div>
+        <p class="eyebrow"><span></span> ABOUT THE MAP</p>
+        <h2 id="coverage-title">Sources &amp; coverage</h2>
+        <p>Each listing links to the record behind it. The map covers public projects and selected privately led developments in and around Georgetown. Locations are approximate. Distances are straight-line from the public Williams Drive H‑E‑B.</p>
+        <p>“Open / complete” covers the past year. Active and upcoming projects stay visible while they’re relevant. Construction dates in Texas filings describe the reported building schedule. Opening dates are shown when available.</p>
+      </div>
+      <ul id="source-directory" class="source-directory" aria-label="Research sources"></ul>
+    </section>
+    <footer><span>Georgetown Development Map</span><a href="#explore">Back to the map</a></footer>
+  </main>
+  <dialog id="details" aria-labelledby="detail-title">
+    <div class="dialog-top"><span id="detail-category"></span><button id="close-details" aria-label="Close project details" title="Close project details"><span data-icon="close"></span></button></div>
+    <div id="detail-content"></div>
+  </dialog>
+</body>
+</html>
